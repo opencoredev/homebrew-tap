@@ -9,13 +9,22 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, macos-15-intel, ubuntu-latest, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.os }}
+    # The ubuntu-latest and macos-latest legs run on Instabox (Homebrew is installed by setup-homebrew there).
+    # Intel macOS and Linux arm64 have no Instabox runner and stay GitHub-hosted, as do all legs of fork PRs.
+    runs-on: >-
+      ${{ (!github.event.pull_request.head.repo.fork && matrix.os == 'ubuntu-latest' && 'instabox-medium')
+      || (!github.event.pull_request.head.repo.fork && matrix.os == 'macos-latest' && 'instabox-macos')
+      || matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
